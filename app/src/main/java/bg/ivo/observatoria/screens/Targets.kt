@@ -90,9 +90,9 @@ fun TargetsScreen() {
                         EyepieceThumb(d, 60.dp, Modifier.then(if (dim) Modifier.clip(androidx.compose.foundation.shape.CircleShape) else Modifier))
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Txt(d.name, T.display(15.sp, FontWeight.SemiBold, if (dim) pal.textFaint else pal.text), maxLines = 1)
+                            Txt(d.name, T.display(15.sp, FontWeight.SemiBold, if (dim) pal.textFaint else pal.text))
                             Spacer(Modifier.height(3.dp))
-                            Txt("${d.type.bg} в ${d.constellation}", T.body(12.sp, FontWeight.Medium, pal.textDim), maxLines = 1)
+                            Txt("${d.type.bg} в ${d.constellation}", T.body(12.sp, FontWeight.Medium, pal.textDim))
                             Spacer(Modifier.height(6.dp))
                             if (pick != null) Row(verticalAlignment = Alignment.CenterVertically) {
                                 DifficultyDot(pick.difficulty)

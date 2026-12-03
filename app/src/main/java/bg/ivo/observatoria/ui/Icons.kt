@@ -18,7 +18,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 enum class Ico { MOON, SKY, TARGET, ROCK, BOOK, GEAR, EYE, PLUS, CAMERA, IMAGE, CLOSE, BACK, PIN, SCOPE, REFRESH,
-    CHECK, TRASH, SPARK, CLOUD, COMPASS, CLOCK, SAT, EDIT, FLIP, DOWN, UP, PALETTE, PHONE }
+    CHECK, TRASH, SPARK, CLOUD, COMPASS, CLOCK, SAT, EDIT, FLIP, DOWN, UP, PALETTE, PHONE, GLOBE, LABEL, ROCKET, SHOWER, GRID, LINK }
 
 @Composable
 fun Glyph(ico: Ico, color: Color, size: Dp = 22.dp, modifier: Modifier = Modifier) {
@@ -152,6 +152,33 @@ fun DrawScope.drawGlyph(ico: Ico, color: Color) {
         Ico.PALETTE -> {
             circle(0.5f, 0.5f, 0.38f)
             circle(0.36f, 0.36f, 0.06f, true); circle(0.56f, 0.30f, 0.06f, true); circle(0.68f, 0.48f, 0.06f, true); circle(0.40f, 0.62f, 0.08f, true)
+        }
+        Ico.GLOBE -> {
+            circle(0.5f, 0.5f, 0.38f)
+            drawOval(color, p(0.32f, 0.12f), Size(0.36f * w, 0.76f * w), style = st)
+            line(0.12f, 0.5f, 0.88f, 0.5f)
+        }
+        Ico.LABEL -> {
+            path({ moveTo(0.12f * w, 0.30f * w); lineTo(0.62f * w, 0.30f * w); lineTo(0.88f * w, 0.5f * w); lineTo(0.62f * w, 0.70f * w); lineTo(0.12f * w, 0.70f * w); close() })
+            circle(0.62f, 0.5f, 0.05f, true)
+        }
+        Ico.ROCKET -> {
+            path({ moveTo(0.5f * w, 0.08f * w); cubicTo(0.70f * w, 0.24f * w, 0.70f * w, 0.52f * w, 0.62f * w, 0.70f * w)
+                lineTo(0.38f * w, 0.70f * w); cubicTo(0.30f * w, 0.52f * w, 0.30f * w, 0.24f * w, 0.5f * w, 0.08f * w); close() })
+            circle(0.5f, 0.38f, 0.06f, true)
+            line(0.44f, 0.80f, 0.42f, 0.92f); line(0.56f, 0.80f, 0.58f, 0.92f)
+        }
+        Ico.SHOWER -> {
+            line(0.20f, 0.14f, 0.52f, 0.46f); line(0.46f, 0.10f, 0.86f, 0.50f); line(0.14f, 0.44f, 0.40f, 0.70f)
+            circle(0.56f, 0.50f, 0.06f, true); circle(0.90f, 0.54f, 0.06f, true); circle(0.44f, 0.74f, 0.06f, true)
+        }
+        Ico.GRID -> {
+            for (i in 0..1) for (j in 0..1) drawRoundRect(color, p(0.14f + i * 0.40f, 0.14f + j * 0.40f), Size(0.32f * w, 0.32f * w),
+                androidx.compose.ui.geometry.CornerRadius(0.06f * w), style = st)
+        }
+        Ico.LINK -> {
+            drawRoundRect(color, p(0.10f, 0.36f), Size(0.44f * w, 0.28f * w), androidx.compose.ui.geometry.CornerRadius(0.14f * w), style = st)
+            drawRoundRect(color, p(0.46f, 0.36f), Size(0.44f * w, 0.28f * w), androidx.compose.ui.geometry.CornerRadius(0.14f * w), style = st)
         }
         Ico.PHONE -> {
             drawRoundRect(color, p(0.28f, 0.08f), Size(0.44f * w, 0.84f * w), androidx.compose.ui.geometry.CornerRadius(0.1f * w), style = st)

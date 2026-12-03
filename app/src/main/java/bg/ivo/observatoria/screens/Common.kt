@@ -53,6 +53,7 @@ fun compassBg(az: Double): String {
 fun fmtDeg(v: Double) = "${v.roundToInt()}°"
 
 fun fmtWeight(g: Double): String = when {
+    g >= 1_000_000 -> String.format(Locale("bg"), "%.1f т", g / 1_000_000)
     g >= 1000 -> String.format(Locale("bg"), "%.2f кг", g / 1000)
     g >= 10 -> String.format(Locale("bg"), "%.0f г", g)
     else -> String.format(Locale("bg"), "%.1f г", g)

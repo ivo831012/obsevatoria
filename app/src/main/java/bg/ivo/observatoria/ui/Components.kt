@@ -442,7 +442,7 @@ fun Stat(label: String, value: String, modifier: Modifier = Modifier, color: Col
     Column(modifier) {
         Txt(label, T.body(11.sp, FontWeight.Medium, pal.textFaint))
         Spacer(Modifier.height(4.dp))
-        Txt(value, T.display(17.sp, FontWeight.Normal, color ?: pal.text), maxLines = 1)
+        Txt(value, T.display(17.sp, FontWeight.Normal, color ?: pal.text))
     }
 }
 

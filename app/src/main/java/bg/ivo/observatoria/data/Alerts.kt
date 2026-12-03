@@ -57,17 +57,23 @@ object Alerts {
         val s = store.loadSettings()
         if (!s.notify) return
         val fc = runBlocking { Net.forecast(s.lat, s.lon, store) } ?: return
-        val t = Planner.compute(Observer(s.lat, s.lon, s.place), System.currentTimeMillis(), fc, s.aperture, s.focal, s.eyepieces)
+        val obs = Observer(s.lat, s.lon, s.place)
+        val t = Planner.compute(obs, System.currentTimeMillis(), fc, s.aperture, s.focal, s.eyepieces)
         val score = t.score ?: return
+        Showers.peakTonight(System.currentTimeMillis(), obs)?.let { sn ->
+            val rate = Showers.realRate(sn)
+            notify(ctx, "Тази нощ е пикът на ${sn.shower.name}",
+                "При ясно небе до около $rate метеора в час. Оценка на нощта: $score от 10.", 12)
+        }
         if (score < 7) return
         val hm = SimpleDateFormat("HH:mm", Locale("bg"))
         val window = if (t.bestFrom != null && t.bestTo != null) "Най-добре между ${hm.format(Date(t.bestFrom))} и ${hm.format(Date(t.bestTo))}." else ""
         val top = t.targets.firstOrNull()?.dso?.name
         val body = listOfNotNull(window.ifBlank { null }, top?.let { "Първа цел: $it." }).joinToString(" ")
-        notify(ctx, "Ясна нощ над ${s.place}: $score от 10", body)
+        notify(ctx, "Ясна нощ над ${s.place}: $score от 10", body, 11)
     }
 
-    fun notify(ctx: Context, title: String, body: String) {
+    fun notify(ctx: Context, title: String, body: String, id: Int) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -85,6 +91,6 @@ object Alerts {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        nm.notify(11, n)
+        nm.notify(id, n)
     }
 }

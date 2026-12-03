@@ -72,7 +72,7 @@ fun LogScreen() {
                     Glass(Modifier.fillMaxWidth().pressable({ app.push(Route.EditLog(e.id)) }, pressedScale = 0.98f), padding = PaddingValues(16.dp)) {
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Txt(e.target.ifBlank { "Наблюдение" }, T.display(16.sp, FontWeight.SemiBold, pal.text), Modifier.weight(1f), maxLines = 1)
+                                Txt(e.target.ifBlank { "Наблюдение" }, T.display(16.sp, FontWeight.SemiBold, pal.text), Modifier.weight(1f))
                                 Txt(fmtTime(e.time), T.body(13.sp, FontWeight.Bold, pal.textDim))
                             }
                             Spacer(Modifier.height(8.dp))
@@ -85,7 +85,7 @@ fun LogScreen() {
                             }
                             if (e.notes.isNotBlank()) {
                                 Spacer(Modifier.height(8.dp))
-                                Txt(e.notes, T.body(14.sp, FontWeight.Normal, pal.textDim), maxLines = 4)
+                                Txt(e.notes, T.body(14.sp, FontWeight.Normal, pal.textDim))
                             }
                         }
                     }

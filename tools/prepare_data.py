@@ -2,9 +2,10 @@
 meteorites.tsv: name, class, mass_g, F(fell)/N(found), year, lat, lon
 land.txt: one polygon ring per line, "lon,lat lon,lat ..." (Natural Earth 110m land)
 """
-import csv, io, json, re, sys, urllib.request
+import csv, io, json, os, re, sys, urllib.request
 
 ASSETS = "app/src/main/assets"
+os.makedirs(ASSETS, exist_ok=True)
 SOURCES = [
     "https://data.nasa.gov/docs/legacy/meteorite_landings/Meteorite_Landings.csv",
     "https://data.nasa.gov/api/views/gh4g-9sfh/rows.csv?accessType=DOWNLOAD",

@@ -53,6 +53,7 @@ enum class Tab(val title: String, val ico: Ico) {
 
 sealed class Route {
     object Settings : Route()
+    object Showers : Route()
     data class Meteor(val id: String) : Route()
     data class EditMeteor(val id: String?) : Route()
     data class Target(val id: String) : Route()
@@ -70,6 +71,9 @@ class AppState(val ctx: Context, private val scope: CoroutineScope) {
     var passes by mutableStateOf<List<SatPass>>(emptyList())
     var loading by mutableStateOf(false)
     var toast by mutableStateOf<String?>(null)
+    var immersive by mutableStateOf(false)
+    var update by mutableStateOf<UpdateInfo?>(null)
+    var updProgress by mutableStateOf<Float?>(null)
     private var tle: String? = store.readText("iss.json")?.let { runCatching { org.json.JSONObject(it).optString("tle") }.getOrNull() }
 
     var tab by mutableStateOf(Tab.TONIGHT)
@@ -137,7 +141,7 @@ class AppState(val ctx: Context, private val scope: CoroutineScope) {
 
     fun deleteMeteorite(id: String) {
         val m = collection.firstOrNull { it.id == id } ?: return
-        store.deletePhoto(m.photo)
+        (m.allPhotos + listOfNotNull(m.certPhoto)).forEach { store.deletePhoto(it) }
         collection.remove(m)
         store.saveCollection(collection.toList())
     }
@@ -152,6 +156,29 @@ class AppState(val ctx: Context, private val scope: CoroutineScope) {
     fun deleteLog(id: String) {
         log.removeAll { it.id == id }
         store.saveLog(log.toList())
+    }
+
+    fun checkUpdate(manual: Boolean = false) {
+        scope.launch {
+            val u = Updater.check(ctx)
+            update = u
+            if (manual) say(if (u != null) "Има нова версия ${u.version}" else "Имаш най-новата версия")
+        }
+    }
+
+    fun installUpdate() {
+        val u = update ?: return
+        if (updProgress != null) return
+        if (!Updater.canInstall(ctx)) {
+            say("Разреши инсталиране от Обсерватория и натисни пак")
+            Updater.openInstallPermission(ctx); return
+        }
+        updProgress = 0f
+        scope.launch {
+            val f = Updater.download(ctx, u) { updProgress = it }
+            updProgress = null
+            if (f != null) Updater.install(ctx, f) else say("Свалянето не успя — провери интернета")
+        }
     }
 
     fun importBackup(text: String): Boolean {
@@ -179,6 +206,7 @@ fun App() {
     LaunchedEffect(Unit) {
         app.recompute()
         runCatching { Alerts.schedule(ctx) }
+        app.checkUpdate()
         val perms = buildList {
             if (app.settings.useGps && !Geo.hasPermission(ctx)) {
                 add(android.Manifest.permission.ACCESS_FINE_LOCATION); add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -220,7 +248,7 @@ fun App() {
 
             val hideDock = app.tab == Tab.SKY && app.stack.isEmpty()
             AnimatedVisibility(
-                visible = app.stack.isEmpty(),
+                visible = app.stack.isEmpty() && !app.immersive,
                 enter = fadeIn() + slideInVertically { it },
                 exit = fadeOut() + slideOutVertically { it },
                 modifier = Modifier.align(Alignment.BottomCenter)
@@ -240,6 +268,7 @@ fun App() {
                         SpaceBackground(Modifier.alpha(0.9f))
                         when (r) {
                             is Route.Settings -> SettingsScreen()
+                            is Route.Showers -> ShowersScreen()
                             is Route.Meteor -> MeteorScreen(r.id)
                             is Route.EditMeteor -> EditMeteorScreen(r.id)
                             is Route.Target -> TargetScreen(r.id)

@@ -57,6 +57,11 @@ fun SkyScreen() {
     var follow by remember { mutableStateOf(false) }
     var offsetH by remember { mutableStateOf(0f) }
     var selected by remember { mutableStateOf<SkyObj?>(null) }
+    var targetKey by remember { mutableStateOf<String?>(null) }
+    var journey by remember { mutableStateOf<JourneyTarget?>(null) }
+    var foundOnce by remember { mutableStateOf(false) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    DisposableEffect(journey) { app.immersive = journey != null; onDispose { app.immersive = false } }
     var clock by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(20_000); clock = System.currentTimeMillis() } }
 
@@ -92,6 +97,20 @@ fun SkyScreen() {
         Catalog.stars.associate { s -> s.id to Astro.toHoriz(Astro.precess(s.raH * 15, s.dec, time), time, o) }
     }
     val objsNow by rememberUpdatedState(objs)
+    val selNow by rememberUpdatedState(selected)
+    val target = targetKey?.let { k -> objs.firstOrNull { keyOf(it) == k } }
+    val centerObj = remember(objs, az0.toInt(), alt0.toInt()) {
+        objs.filter { it.kind != K_STAR || it.name.isNotEmpty() }
+            .minByOrNull { sep(it.alt, it.az, alt0, az0) }?.takeIf { sep(it.alt, it.az, alt0, az0) < 7.0 }
+    }
+    val tSep = target?.let { sep(it.alt, it.az, alt0, az0) }
+    LaunchedEffect(tSep != null && tSep < 2.5) {
+        if (tSep != null && tSep < 2.5 && !foundOnce) {
+            foundOnce = true
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            app.say("Намерено: ${target?.name ?: ""}")
+        }
+    }
     val tf = remember {
         android.graphics.Paint().apply { isAntiAlias = true; textSize = 34f }
     }
@@ -102,7 +121,12 @@ fun SkyScreen() {
                 .fillMaxSize()
                 .pointerInput(follow) {
                     detectTransformGestures { _, pan, zoom, _ ->
+                        val before = fov
                         fov = (fov / zoom).coerceIn(15.0, 170.0)
+                        val sel = selNow
+                        if (zoom > 1.02f && before <= 15.5 && sel != null) {
+                            journey = toJourney(sel); fov = 40.0
+                        }
                         if (!follow) {
                             val scale = (size.width / 2f) / (2 * tan(fov * DEG / 4)).toFloat()
                             az0 = norm360(az0 - pan.x / scale * RAD / max(0.35, cos(alt0 * DEG)))
@@ -246,12 +270,63 @@ fun SkyScreen() {
             }
         }
 
+        // target arrow / ring and centre reticle (drawn on top)
+        Canvas(Modifier.fillMaxSize()) {
+            val cx = size.width / 2; val cy = size.height * 0.46f
+            if (follow) {
+                val rr = 30f * density
+                drawCircle(pal.text.copy(alpha = 0.7f), rr, Offset(cx, cy), style = Stroke(1.4f * density))
+                for (k in 0 until 4) {
+                    val a = k * PI / 2
+                    drawLine(pal.text.copy(alpha = 0.7f), Offset(cx + (cos(a) * rr * 0.55f).toFloat(), cy + (sin(a) * rr * 0.55f).toFloat()),
+                        Offset(cx + (cos(a) * rr * 1.35f).toFloat(), cy + (sin(a) * rr * 1.35f).toFloat()), 1.4f * density)
+                }
+            }
+            val tg = target ?: return@Canvas
+            val dAz = norm180(tg.az - az0) * cos(alt0 * DEG)
+            val dAlt = tg.alt - alt0
+            val ang = atan2(-dAlt, dAz)
+            val dist = sqrt(dAz * dAz + dAlt * dAlt)
+            val near = dist < fov * 0.35
+            val col = pal.accent2
+            if (near) {
+                val proj = Projector(az0, alt0, fov, size.width, size.height)
+                val p = proj.project(tg.alt, tg.az) ?: return@Canvas
+                val pulse = (System.currentTimeMillis() % 1200) / 1200f
+                drawCircle(col.copy(alpha = 1 - pulse), (24f + 30f * pulse) * density, p, style = Stroke(2f * density))
+                drawCircle(col, 24f * density, p, style = Stroke(2.5f * density))
+            } else {
+                val rr = min(size.width, size.height) * 0.36f
+                val p = Offset(cx + (cos(ang) * rr).toFloat(), cy + (sin(ang) * rr).toFloat())
+                val path = Path().apply {
+                    moveTo(p.x + (cos(ang) * 26 * density).toFloat(), p.y + (sin(ang) * 26 * density).toFloat())
+                    lineTo(p.x + (cos(ang + 2.5) * 18 * density).toFloat(), p.y + (sin(ang + 2.5) * 18 * density).toFloat())
+                    lineTo(p.x + (cos(ang - 2.5) * 18 * density).toFloat(), p.y + (sin(ang - 2.5) * 18 * density).toFloat())
+                    close()
+                }
+                drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.5f), Color.Transparent), p, 50f * density), 50f * density, p)
+                drawPath(path, col)
+            }
+        }
+
         // top overlay
         Column(Modifier.statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Txt(if (offsetH == 0f) "Сега" else "${dayLabel(time)}, ${fmtTime(time)}", T.display(22.sp, FontWeight.SemiBold, pal.text))
                     Txt("гледаш към ${compassBg(az0)}, на ${fmtDeg(alt0)} над хоризонта", T.body(12.sp, FontWeight.Medium, pal.textDim))
+                    if (follow && centerObj != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Txt("В центъра: ${centerObj.name.ifEmpty { "звезда" }}", T.body(14.sp, FontWeight.Bold, pal.accent))
+                    }
+                    if (target != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Txt(
+                            if (tSep != null && tSep < 2.5) "Пред теб е ${target.name}!"
+                            else "Търсиш ${target.name}: още ${fmtDeg(tSep ?: 0.0)}" + if (target.alt < 0) " (под хоризонта)" else "",
+                            T.body(14.sp, FontWeight.Bold, pal.accent2), Modifier.pressable({ targetKey = null })
+                        )
+                    }
                 }
                 LensButton(Ico.PHONE, {
                     follow = !follow
@@ -272,6 +347,7 @@ fun SkyScreen() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Txt(s.name.ifEmpty { "Звезда" }, T.display(18.sp, FontWeight.SemiBold, pal.text))
+                            Txt("Компасът води до нея, ракетата лети натам. Можеш и да приближиш докрай с два пръста.", T.body(11.sp, FontWeight.Medium, pal.textFaint))
                             Txt(
                                 listOfNotNull(s.sub.ifEmpty { null }, "${fmtDeg(s.alt)} височина", "посока ${compassBg(s.az)}",
                                     if (s.kind != K_DSO && s.kind != K_SUN && s.kind != K_MOON) "величина " + String.format(java.util.Locale("bg"), "%.1f", s.mag) else null
@@ -279,11 +355,12 @@ fun SkyScreen() {
                                 T.body(12.sp, FontWeight.Medium, pal.textDim)
                             )
                         }
-                        if (s.kind == K_DSO && s.ref != null) {
-                            LensButton(Ico.TARGET, { app.push(Route.Target(s.ref)) }, size = 44.dp)
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        LensButton(Ico.BOOK, { app.push(Route.EditLog(null, s.name)) }, size = 44.dp)
+                        LensButton(Ico.COMPASS, {
+                            targetKey = keyOf(s); foundOnce = false; selected = null
+                            if (!follow) { follow = true; app.say("Насочи телефона — стрелката води към ${s.name.ifEmpty { "звездата" }}") }
+                        }, size = 44.dp)
+                        Spacer(Modifier.width(8.dp))
+                        LensButton(Ico.ROCKET, { journey = toJourney(s) }, size = 44.dp, filled = true)
                         Spacer(Modifier.width(8.dp))
                         LensButton(Ico.CLOSE, { selected = null }, size = 44.dp)
                     }
@@ -299,14 +376,25 @@ fun SkyScreen() {
                 }
             }
         }
+        journey?.let { j -> JourneyView(j) { journey = null } }
     }
 }
+
+private fun keyOf(o: SkyObj) = "${o.kind}:${o.ref ?: o.name}"
+
+private fun sep(alt1: Double, az1: Double, alt2: Double, az2: Double): Double =
+    acosd(sind(alt1) * sind(alt2) + cosd(alt1) * cosd(alt2) * cosd(az1 - az2))
+
+private fun toJourney(o: SkyObj): JourneyTarget = JourneyTarget(
+    when (o.kind) { K_PLANET -> 1; K_MOON -> 2; K_SUN -> 3; K_DSO -> 4; else -> 0 },
+    o.name.ifEmpty { "Звезда" }, o.ref, o.color, o.sub
+)
 
 private fun buildSky(time: Long, o: Observer): List<SkyObj> {
     val out = ArrayList<SkyObj>(220)
     for (s in Catalog.stars) {
         val h = Astro.toHoriz(Astro.precess(s.raH * 15, s.dec, time), time, o)
-        out.add(SkyObj(K_STAR, s.name, h.alt, h.az, s.mag, Color(s.color), sub = if (s.name.isEmpty()) "" else "звезда"))
+        out.add(SkyObj(K_STAR, s.name, h.alt, h.az, s.mag, Color(s.color), s.id, if (s.name.isEmpty()) "" else "звезда"))
     }
     for (d in Catalog.dsos) {
         val h = Astro.toHoriz(Astro.precess(d.raH * 15, d.dec, time), time, o)
@@ -315,7 +403,7 @@ private fun buildSky(time: Long, o: Observer): List<SkyObj> {
     for (p in Astro.Planet.values()) {
         val pp = Astro.planet(p, time)
         val h = Astro.toHoriz(pp.equ, time, o)
-        out.add(SkyObj(K_PLANET, p.bg, h.alt, h.az, pp.mag, Color(p.color), sub = "планета"))
+        out.add(SkyObj(K_PLANET, p.bg, h.alt, h.az, pp.mag, Color(p.color), p.name, "планета"))
     }
     val mh = Astro.moonHoriz(time, o)
     out.add(SkyObj(K_MOON, "Луната", mh.alt, mh.az, -12.0, Color.White))

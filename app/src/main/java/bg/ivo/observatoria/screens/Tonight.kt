@@ -26,9 +26,14 @@ import bg.ivo.observatoria.LocalApp
 import bg.ivo.observatoria.Route
 import bg.ivo.observatoria.Tab
 import bg.ivo.observatoria.data.Planner
+import bg.ivo.observatoria.data.ShowerNight
+import bg.ivo.observatoria.data.Showers
 import bg.ivo.observatoria.data.Tonight
 import bg.ivo.observatoria.ui.*
 import kotlin.math.roundToInt
+import kotlin.math.cos
+import kotlin.math.sin
+import androidx.compose.ui.graphics.StrokeCap
 
 @Composable
 fun TonightScreen() {
@@ -54,7 +59,7 @@ fun TonightScreen() {
                 Glyph(Ico.PIN, pal.accent, 18.dp)
                 Spacer(Modifier.width(8.dp))
                 Column {
-                    Txt(app.settings.place, T.body(16.sp, FontWeight.Bold, pal.text), maxLines = 1)
+                    Txt(app.settings.place, T.body(16.sp, FontWeight.Bold, pal.text))
                     Txt(fmtWeekday(System.currentTimeMillis()) + ", " + fmtDate(System.currentTimeMillis()), T.body(12.sp, FontWeight.Medium, pal.textDim))
                 }
             }
@@ -64,6 +69,8 @@ fun TonightScreen() {
             Spacer(Modifier.width(10.dp))
             LensButton(Ico.GEAR, { app.push(Route.Settings) }, size = 44.dp)
         }
+
+        UpdateBanner()
 
         if (t == null) {
             Box(Modifier.fillMaxWidth().height(420.dp), contentAlignment = Alignment.Center) {
@@ -102,7 +109,7 @@ fun TonightScreen() {
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Txt("${(t.moonIllum * 100).roundToInt()}%", T.display(22.sp, FontWeight.Normal, pal.text))
-                        Txt(moonPhaseName(t.moonIllum, t.moonWaxing), T.body(12.sp, FontWeight.Medium, pal.textDim), maxLines = 1)
+                        Txt(moonPhaseName(t.moonIllum, t.moonWaxing), T.body(12.sp, FontWeight.Medium, pal.textDim))
                     }
                 }
             }
@@ -110,24 +117,38 @@ fun TonightScreen() {
                 Column {
                     Txt("Истински тъмно", T.body(12.sp, FontWeight.Medium, pal.textDim))
                     Spacer(Modifier.height(4.dp))
-                    Txt("${fmtTime(t.night.darkStart)}–${fmtTime(t.night.darkEnd)}", T.display(19.sp, FontWeight.Normal, pal.text), maxLines = 1)
-                    Txt("залез ${fmtTime(t.night.sunset)}", T.body(12.sp, FontWeight.Medium, pal.textFaint))
+                    Txt("от ${fmtTime(t.night.darkStart)}", T.display(18.sp, FontWeight.Normal, pal.text))
+                    Txt("до ${fmtTime(t.night.darkEnd)}", T.display(18.sp, FontWeight.Normal, pal.text))
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
         Glass(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
-            Row(Modifier.fillMaxWidth()) {
-                Stat("Спокойствие", Planner.seeingLabel(t.seeing), Modifier.weight(1f))
-                Stat("Прозрачност", Planner.seeingLabel(t.transparency), Modifier.weight(1f))
-                Stat("Студ", t.tempMin?.let { "${it.roundToInt()}°C" } ?: "—", Modifier.weight(1f))
-                Stat("Роса", if (t.tempMin == null) "—" else if (t.dewRisk) "Вероятна" else "Не", Modifier.weight(1f),
-                    color = if (t.dewRisk) pal.warn else null)
+            Column(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth()) {
+                    Stat("Спокойствие на въздуха", Planner.seeingLabel(t.seeing), Modifier.weight(1f))
+                    Stat("Прозрачност", Planner.seeingLabel(t.transparency), Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Stat("Най-ниска температура", t.tempMin?.let { "${it.roundToInt()}°C" } ?: "—", Modifier.weight(1f))
+                    Stat("Роса", if (t.tempMin == null) "—" else if (t.dewRisk) "Вероятна" else "Няма", Modifier.weight(1f),
+                        color = if (t.dewRisk) pal.warn else null)
+                }
             }
         }
         if (t.dewRisk) {
             Spacer(Modifier.height(8.dp))
             Txt("Въздухът ще е близо до точката на оросяване — покрий обектива, когато не гледаш.", T.body(13.sp, FontWeight.Medium, pal.warn))
+        }
+
+        // meteor shower
+        val shower = remember(t) { Showers.upcoming(System.currentTimeMillis(), app.observer).firstOrNull() }
+        if (shower != null && (shower.daysTo <= 21 || shower.active)) {
+            SectionHead("Метеорен поток") {
+                Txt("Календар", T.body(14.sp, FontWeight.Bold, pal.accent), Modifier.pressable({ app.push(Route.Showers) }))
+            }
+            ShowerCard(shower, highlight = true) { app.push(Route.Showers) }
         }
 
         // planets
@@ -142,7 +163,7 @@ fun TonightScreen() {
                             Txt(p.name, T.display(16.sp, FontWeight.SemiBold, pal.text))
                             Txt("${fmtTime(p.bestTime)}, на ${fmtDeg(p.maxAlt)}", T.body(12.sp, FontWeight.Medium, pal.textDim))
                             Spacer(Modifier.height(6.dp))
-                            Txt(p.note, T.body(12.sp, FontWeight.Normal, pal.textFaint), maxLines = 2)
+                            Txt(p.note, T.body(12.sp, FontWeight.Normal, pal.textFaint))
                         }
                     }
                 }
@@ -163,9 +184,9 @@ fun TonightScreen() {
                     EyepieceThumb(tp.dso, 54.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Txt(tp.dso.name, T.display(15.sp, FontWeight.SemiBold, pal.text), maxLines = 1)
+                        Txt(tp.dso.name, T.display(15.sp, FontWeight.SemiBold, pal.text))
                         Spacer(Modifier.height(2.dp))
-                        Txt("${tp.dso.type.bg}, ${tp.difficulty.lowercase()}", T.body(12.sp, FontWeight.Medium, pal.textDim), maxLines = 1)
+                        Txt("${tp.dso.type.bg}, ${tp.difficulty.lowercase()}", T.body(12.sp, FontWeight.Medium, pal.textDim))
                         Txt("най-високо в ${fmtTime(tp.bestTime)}" + (tp.magnification?.let { ", ${it}×" } ?: ""), T.body(12.sp, FontWeight.Medium, pal.textFaint))
                     }
                     Txt(fmtDeg(tp.maxAlt), T.display(18.sp, FontWeight.Light, pal.accent))
@@ -261,6 +282,114 @@ fun NightStrip(t: Tonight, modifier: Modifier = Modifier) {
             Txt("точките са Луната над хоризонта", T.body(11.sp, FontWeight.Medium, pal.textFaint))
             Txt("изгрев ${fmtTime(t.night.sunrise)}", T.body(11.sp, FontWeight.SemiBold, pal.textFaint), Modifier.weight(1f),
                 align = androidx.compose.ui.text.style.TextAlign.End)
+        }
+    }
+}
+
+@Composable
+fun UpdateBanner() {
+    val app = LocalApp.current
+    val pal = LocalPalette.current
+    val u = app.update ?: return
+    Spacer(Modifier.height(14.dp))
+    Glass(Modifier.fillMaxWidth(), glow = pal.good, padding = PaddingValues(16.dp)) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Glyph(Ico.DOWN, pal.good, 24.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Txt("Има нова версия ${u.version}", T.display(15.sp, FontWeight.SemiBold, pal.text))
+                    Txt("Данните ти остават. Отнема около минута.", T.body(12.sp, FontWeight.Medium, pal.textDim))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            val pr = app.updProgress
+            if (pr != null) {
+                Canvas(Modifier.fillMaxWidth().height(10.dp)) {
+                    val cr = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
+                    drawRoundRect(pal.glassEdge, cornerRadius = cr)
+                    drawRoundRect(Brush.horizontalGradient(listOf(pal.good, pal.accent)), size = Size(size.width * pr, size.height), cornerRadius = cr)
+                }
+                Spacer(Modifier.height(6.dp))
+                Txt("Свалям… ${(pr * 100).roundToInt()}%", T.body(12.sp, FontWeight.SemiBold, pal.textDim))
+            } else {
+                OrbitButton("Обнови сега", { app.installUpdate() }, Modifier.fillMaxWidth(), ico = Ico.DOWN)
+            }
+        }
+    }
+}
+
+@Composable
+fun ShowerCard(n: ShowerNight, highlight: Boolean = false, onClick: (() -> Unit)? = null) {
+    val pal = LocalPalette.current
+    val rate = Showers.realRate(n)
+    val inf = rememberInfiniteTransition(label = "met")
+    val ph by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "m")
+    Glass(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp).then(if (onClick != null) Modifier.pressable(onClick, pressedScale = 0.98f) else Modifier),
+        glow = if (highlight) pal.accent2 else null, padding = PaddingValues(16.dp)
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(56.dp)) {
+                    // little meteors falling from a radiant
+                    val c = Offset(size.width * 0.8f, size.height * 0.15f)
+                    for (k in 0 until 3) {
+                        val f = (ph + k / 3f) % 1f
+                        val a = 2.2f + k * 0.35f
+                        val d0 = f * size.width * 0.9f
+                        val p0 = c + Offset(cos(a) * d0, sin(a) * d0)
+                        val p1 = c + Offset(cos(a) * (d0 - size.width * 0.35f).coerceAtLeast(0f), sin(a) * (d0 - size.width * 0.35f).coerceAtLeast(0f))
+                        drawLine(Brush.linearGradient(listOf(Color.Transparent, pal.accent2.copy(alpha = 1 - f)), p1, p0), p1, p0, 2.5f * density, StrokeCap.Round)
+                        drawCircle(Color.White.copy(alpha = 1 - f), 2f * density, p0)
+                    }
+                    drawCircle(pal.accent.copy(alpha = 0.6f), 3f * density, c)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Txt(n.shower.name, T.display(17.sp, FontWeight.SemiBold, pal.text))
+                    Txt(
+                        when {
+                            n.daysTo == 0 -> "Пикът е тази нощ"
+                            n.daysTo == 1 -> "Пикът е утре вечер"
+                            else -> "Пик в нощта на ${fmtDate(n.peakNight)}, след ${n.daysTo} дни"
+                        } + if (n.active) ", вече е активен" else "",
+                        T.body(13.sp, FontWeight.Medium, pal.textDim)
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row {
+                Stat("Метеора в час тук", if (rate > 0) "до $rate" else "радиантът е нисък", Modifier.weight(1f))
+                Stat("Луната в пика", "${(n.moonIllum * 100).roundToInt()}%", Modifier.weight(1f),
+                    color = if (n.moonIllum < 0.35) pal.good else if (n.moonIllum < 0.7) pal.warn else pal.bad)
+            }
+        }
+    }
+}
+
+@Composable
+fun ShowersScreen() {
+    val app = LocalApp.current
+    val pal = LocalPalette.current
+    val list = remember { Showers.upcoming(System.currentTimeMillis(), app.observer) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 60.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LensButton(Ico.BACK, { app.pop() }, size = 44.dp)
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Eyebrow("Следващите 12 месеца")
+                Txt("Метеорни потоци", T.display(24.sp, FontWeight.SemiBold, pal.text))
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Txt("Метеорите идват от прашинките на комети и астероиди. Не трябва телескоп — легни, гледай към цялото небе и дай на очите 20 минути да свикнат с тъмното.",
+            T.body(14.sp, FontWeight.Medium, pal.textDim))
+        Spacer(Modifier.height(16.dp))
+        list.forEachIndexed { i, n ->
+            ShowerCard(n, highlight = i == 0)
+            Txt("${n.shower.about} Източник: ${n.shower.parent}. Скорост ${n.shower.speed} км/с.", T.body(13.sp, FontWeight.Normal, pal.textFaint),
+                Modifier.padding(start = 6.dp, end = 6.dp, bottom = 18.dp))
         }
     }
 }

@@ -58,24 +58,45 @@ data class Meteorite(
     val fall: Boolean = false,
     val notes: String = "",
     val photo: String? = null,
-    val created: Long = System.currentTimeMillis()
+    val created: Long = System.currentTimeMillis(),
+    val cls: String = "",
+    val photos: List<String> = emptyList(),
+    val lat: Double? = null,
+    val lon: Double? = null,
+    val catName: String = "",
+    val catMass: Double = 0.0,
+    val price: Double = 0.0,
+    val seller: String = "",
+    val bought: String = "",
+    val certificate: Boolean = false,
+    val certPhoto: String? = null
 ) {
+    /** Main photo first, then the rest. */
+    val allPhotos: List<String> get() = listOfNotNull(photo) + photos.filter { it != photo }
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("name", name); put("type", type); put("weight", weight); put("origin", origin)
         put("date", date); put("fall", fall); put("notes", notes); put("photo", photo ?: ""); put("created", created)
+        put("cls", cls); put("photos", JSONArray(photos)); lat?.let { put("lat", it) }; lon?.let { put("lon", it) }
+        put("catName", catName); put("catMass", catMass); put("price", price); put("seller", seller); put("bought", bought)
+        put("certificate", certificate); put("certPhoto", certPhoto ?: "")
     }
 
     companion object {
-        fun from(o: JSONObject) = Meteorite(
-            o.optString("id", UUID.randomUUID().toString()), o.optString("name"), o.optString("type", "Обикновен хондрит"),
-            o.optDouble("weight", 0.0), o.optString("origin"), o.optString("date"), o.optBoolean("fall"),
-            o.optString("notes"), o.optString("photo").ifBlank { null }, o.optLong("created", System.currentTimeMillis())
-        )
+        fun from(o: JSONObject): Meteorite {
+            val ph = o.optJSONArray("photos")
+            return Meteorite(
+                o.optString("id", UUID.randomUUID().toString()), o.optString("name"), o.optString("type", "Обикновен хондрит"),
+                o.optDouble("weight", 0.0), o.optString("origin"), o.optString("date"), o.optBoolean("fall"),
+                o.optString("notes"), o.optString("photo").ifBlank { null }, o.optLong("created", System.currentTimeMillis()),
+                o.optString("cls"), if (ph != null) List(ph.length()) { ph.getString(it) } else emptyList(),
+                if (o.has("lat")) o.optDouble("lat") else null, if (o.has("lon")) o.optDouble("lon") else null,
+                o.optString("catName"), o.optDouble("catMass", 0.0), o.optDouble("price", 0.0), o.optString("seller"),
+                o.optString("bought"), o.optBoolean("certificate"), o.optString("certPhoto").ifBlank { null }
+            )
+        }
 
-        val TYPES = listOf(
-            "Обикновен хондрит", "Въглероден хондрит", "Енстатитов хондрит", "Ахондрит",
-            "Лунен", "Марсиански", "Железен", "Палазит", "Мезосидерит", "Тектит / импактит"
-        )
+        val TYPES get() = MetClasses.groups.map { it.title }
     }
 }
 
@@ -163,7 +184,7 @@ class Store(private val ctx: Context) {
     /** One JSON file with everything, photos inlined as base64. */
     fun exportAll(settings: Settings, col: List<Meteorite>, log: List<LogEntry>): String {
         val photos = JSONObject()
-        col.mapNotNull { it.photo }.forEach { p ->
+        col.flatMap { it.allPhotos + listOfNotNull(it.certPhoto) }.distinct().forEach { p ->
             val file = photoFile(p)
             if (file.exists()) photos.put(p, Base64.encodeToString(file.readBytes(), Base64.NO_WRAP))
         }

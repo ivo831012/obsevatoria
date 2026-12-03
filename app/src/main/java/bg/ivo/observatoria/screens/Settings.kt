@@ -202,6 +202,13 @@ fun SettingsScreen() {
             OrbitButton("Зареди", { importLauncher.launch(arrayOf("application/json", "*/*")) }, Modifier.weight(1f), primary = false, ico = Ico.UP)
         }
 
+        // updates
+        SectionHead("Обновления")
+        if (app.update != null) UpdateBanner()
+        else OrbitButton("Провери за нова версия", { app.checkUpdate(manual = true) }, Modifier.fillMaxWidth(), primary = false, ico = Ico.REFRESH)
+        Spacer(Modifier.height(8.dp))
+        Txt("Приложението проверява само при всяко отваряне. Сега си на версия $version.", T.body(12.sp, FontWeight.Medium, pal.textFaint))
+
         Spacer(Modifier.height(40.dp))
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Txt("Обсерватория", T.display(16.sp, FontWeight.SemiBold, pal.text))
