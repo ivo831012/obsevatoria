@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- lens ring -->
+    <path android:strokeWidth="3.2" android:fillColor="#00000000"
+        android:pathData="M54,54m-21,0a21,21 0,1 1,42 0a21,21 0,1 1,-42 0">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="sweep" android:centerX="54" android:centerY="54"
+                android:startColor="#FF7AD9" android:centerColor="#7C6CFF" android:endColor="#FF7AD9" />
+        </aapt:attr>
+    </path>
+    <!-- planet -->
+    <path android:pathData="M54,54m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="50" android:centerY="49" android:gradientRadius="14"
+                android:startColor="#FFE6B8" android:centerColor="#F0A35E" android:endColor="#7A3E2A" />
+        </aapt:attr>
+    </path>
+    <!-- ring -->
+    <path android:strokeColor="#FFE9C9" android:strokeWidth="1.8" android:fillColor="#00000000"
+        android:pathData="M35,60 C30,66 44,66 56,60 C68,54 80,44 74,41 C71,40 67,41 63,43" />
+    <!-- sparkle -->
+    <path android:fillColor="#FFFFFF" android:pathData="M74,30 L75.2,33.8 L79,35 L75.2,36.2 L74,40 L72.8,36.2 L69,35 L72.8,33.8 Z" />
+</vector>
