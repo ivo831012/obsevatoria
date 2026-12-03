@@ -26,6 +26,8 @@ jobs:
           curl -fsSL -o app/src/main/res/font/unbounded.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/unbounded/Unbounded%5Bwght%5D.ttf"
           curl -fsSL -o app/src/main/res/font/manrope.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf"
           ls -la app/src/main/res/font
+      - name: Offline data (meteorite catalog, land outline)
+        run: python3 tools/prepare_data.py
       - name: Build
         env:
           BUILD_NUMBER: ${{ github.run_number }}
@@ -39,8 +41,8 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Обсерватория 1.0.${{ github.run_number }}
+          tag_name: v1.1.${{ github.run_number }}
+          name: Обсерватория 1.1.${{ github.run_number }}
           make_latest: true
           files: Observatoria.apk
           body: Свали Observatoria.apk и го отвори на телефона, за да го инсталираш. Ако вече е инсталирано, новата версия се слага отгоре и данните остават.

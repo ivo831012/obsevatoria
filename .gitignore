@@ -4,3 +4,5 @@ local.properties
 *.iml
 .idea/
 .kotlin/
+app/src/main/assets/meteorites.tsv
+app/src/main/assets/land.txt
